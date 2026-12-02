@@ -321,6 +321,7 @@ enum DiffRowIdentity {
 struct DiffRowKey {
     direction: ComparisonDirection,
     family: DiffFamily,
+    source_regression: SourceRegressionPriority,
     subject: String,
     line: DiffLine,
     kind: (ArchitectureDiffKind, u16),
@@ -332,6 +333,30 @@ enum DiffFamily {
     Source,
     Architecture,
     History,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum SourceRegressionPriority {
+    EnteredHigh,
+    StillHigh,
+    EnteredWatch,
+    StillWatch,
+    Other,
+}
+
+impl SourceRegressionPriority {
+    fn of(comparison: &Comparison) -> Self {
+        if comparison.direction() != ComparisonDirection::Worse {
+            return Self::Other;
+        }
+        match (comparison.before_rating(), comparison.after_rating()) {
+            (Some(Rating::High), Some(Rating::High)) => Self::StillHigh,
+            (_, Some(Rating::High)) => Self::EnteredHigh,
+            (Some(Rating::Watch), Some(Rating::Watch)) => Self::StillWatch,
+            (_, Some(Rating::Watch)) => Self::EnteredWatch,
+            _ => Self::Other,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -1432,6 +1457,7 @@ fn source_diff_row_key(report: &Report, comparison: &Comparison) -> DiffRowKey {
     DiffRowKey {
         direction: comparison.direction(),
         family: DiffFamily::Source,
+        source_regression: SourceRegressionPriority::of(comparison),
         subject,
         line,
         kind: ArchitectureDiffKind::Source.key(comparison.kind() as u16),
@@ -1469,6 +1495,7 @@ fn diff_row_candidates(report: &Report, selection: &DebtDiffSelection) -> Vec<Di
             key: DiffRowKey {
                 direction: comparison.direction(),
                 family: DiffFamily::Architecture,
+                source_regression: SourceRegressionPriority::Other,
                 subject: subject.clone(),
                 line: DiffLine::Absent,
                 kind: ArchitectureDiffKind::Cycle.key(comparison.kind() as u16),
@@ -1488,6 +1515,7 @@ fn diff_row_candidates(report: &Report, selection: &DebtDiffSelection) -> Vec<Di
             key: DiffRowKey {
                 direction: comparison.direction(),
                 family: DiffFamily::Architecture,
+                source_regression: SourceRegressionPriority::Other,
                 subject: subject.clone(),
                 line: DiffLine::Absent,
                 kind: ArchitectureDiffKind::Core.key(0),
@@ -1510,6 +1538,7 @@ fn diff_row_candidates(report: &Report, selection: &DebtDiffSelection) -> Vec<Di
             key: DiffRowKey {
                 direction: comparison.direction(),
                 family: DiffFamily::Architecture,
+                source_regression: SourceRegressionPriority::Other,
                 subject: subject.to_owned(),
                 line: DiffLine::Absent,
                 kind: ArchitectureDiffKind::Propagation.key(0),
@@ -1527,6 +1556,7 @@ fn diff_row_candidates(report: &Report, selection: &DebtDiffSelection) -> Vec<Di
             key: DiffRowKey {
                 direction: comparison.direction(),
                 family: DiffFamily::Architecture,
+                source_regression: SourceRegressionPriority::Other,
                 subject: subject.clone(),
                 line: DiffLine::Absent,
                 kind: ArchitectureDiffKind::Leakage.key(comparison.kind() as u16),
@@ -1548,6 +1578,7 @@ fn diff_row_candidates(report: &Report, selection: &DebtDiffSelection) -> Vec<Di
             key: DiffRowKey {
                 direction: comparison.direction(),
                 family: DiffFamily::History,
+                source_regression: SourceRegressionPriority::Other,
                 subject: subject.clone(),
                 line: DiffLine::Absent,
                 kind: ArchitectureDiffKind::History.key(comparison.kind() as u16),

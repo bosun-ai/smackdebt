@@ -730,8 +730,10 @@ movement, each with a named subject and exact evidence. Navigation opens the fir
 the same comparison ref.
 
 Diff presentation applies one comparison limit across those three sections. Its
-stable key is direction, section family, repository-relative subject or pair,
-present start line before an absent line, family kind, then comparison identity.
+stable key is direction, section family, priority for worsening source findings,
+repository-relative subject or pair, present start line before an absent line,
+family kind, then comparison identity. The source priority is entered High,
+still High, entered Watch, then still Watch.
 The default mixed view first reserves one row for every present direction and
 fills its remaining space from that key. An explicit `--top` takes its requested
 count directly, while `--all` keeps every useful row. Current history context and

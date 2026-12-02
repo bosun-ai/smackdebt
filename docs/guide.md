@@ -271,7 +271,10 @@ A diff with only changes of unclear direction says `Debt measurements changed.`
 
 The default diff uses one three-row limit across `FINDINGS`, `ARCHITECTURE`,
 and `HISTORY`. A mixed result first keeps one row for each direction that is
-present, then fills any space left in stable path order. `--top N` is literal:
+present and fills the remaining slots in report order. Worsening source
+findings show High before Watch. Within a rating, new findings and rating
+increases come before findings that stayed there. Ties follow path and line
+order. `--top N` is literal:
 `--top 1` prints one comparison row. `--all` prints every useful comparison.
 No view adds an omitted-row notice. A diff whose verdict is `No debt changed`
 while `changed` is not zero still shows one witness row for that count, because

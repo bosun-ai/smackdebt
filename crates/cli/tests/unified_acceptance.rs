@@ -13,12 +13,10 @@ use unicode_width::UnicodeWidthStr;
 use support::coverage_failure_repository;
 use support::edges::assert_no_dependency_edge_rows;
 use support::hermetic::hermetic_env;
-#[cfg(feature = "evidence-stats")]
-use support::{Commit, Identity};
 use support::{
-    GeneratedRepository, Invocation, amplification_repository, bulk_commit_repository,
-    change_leakage_repository, comparison_trust_warning_repository, copy_language_truth_files,
-    core_repository, deepened_signal_repository, evolution_repository,
+    Commit, GeneratedRepository, Identity, Invocation, amplification_repository,
+    bulk_commit_repository, change_leakage_repository, comparison_trust_warning_repository,
+    copy_language_truth_files, core_repository, deepened_signal_repository, evolution_repository,
     generated_javascript_repository, module_wiring_repository, propagation_repository,
     ref_diff_repository, rust_test_scope_repository, shallow_clone, signal_table_repository,
     source_role_repository, stable_dependency_repository, static_architecture_repository,
@@ -1957,6 +1955,70 @@ fn top_counts_the_problem_cards_a_codebase_view_shows() {
             rejected.stderr_text()
         );
     }
+}
+
+#[test]
+fn diff_prioritizes_high_regressions_and_keeps_stable_ties() {
+    let repository = GeneratedRepository::new("main");
+    for (path, name, depth) in [
+        ("z/authorization.py", "authorize", 5),
+        ("y/high.py", "existing_high", 7),
+        ("b/watch.py", "existing_watch", 5),
+    ] {
+        repository.write(path, nested_eligibility(name, depth).as_bytes());
+    }
+    repository.commit(Commit {
+        message: "Add authorization checks",
+        identity: Identity {
+            name: "Smackdebt Acceptance",
+            address: "acceptance@example.invalid",
+        },
+        date: "2025-01-01T12:00:00Z",
+    });
+    for (path, name, depth) in [
+        ("z/authorization.py", "authorize", 7),
+        ("y/high.py", "existing_high", 8),
+        ("b/watch.py", "existing_watch", 6),
+    ] {
+        repository.write(path, nested_eligibility(name, depth).as_bytes());
+    }
+    repository.write(
+        "a/helpers.js",
+        b"function prepare(a, b, c, d, e, f) { return a; }\nfunction append(a, b, c, d, e, f) { return b; }\n",
+    );
+
+    let top = Invocation::new(["diff", "HEAD", "--top", "1"]).run(repository.path());
+    top.success();
+    let top = String::from_utf8_lossy(&top.stdout);
+    assert!(top.contains("worse authorize · function"), "{top}");
+    assert!(top.contains("watch → high"), "{top}");
+    assert!(!top.contains("worse prepare · function"), "{top}");
+
+    let all = Invocation::new(["diff", "HEAD", "--all"]).run(repository.path());
+    all.success();
+    let parallel = Invocation::new(["diff", "HEAD", "--all"])
+        .automatic_workers()
+        .run(repository.path());
+    assert_eq!(all, parallel);
+    let all = String::from_utf8_lossy(&all.stdout);
+    let findings: Vec<_> = all
+        .lines()
+        .filter_map(|line| line.strip_prefix("  worse "))
+        .collect();
+    assert_eq!(
+        findings,
+        [
+            "authorize · function",
+            "existing_high · function",
+            "prepare · function",
+            "append · function",
+            "existing_watch · function",
+        ],
+        "{all}"
+    );
+    assert!(all.contains("added at watch"), "{all}");
+    assert!(all.contains("still high"), "{all}");
+    assert!(all.contains("still watch"), "{all}");
 }
 
 #[test]
