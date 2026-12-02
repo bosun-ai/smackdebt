@@ -84,10 +84,13 @@ into public fixtures or evidence.
 
 ## Recovery
 
-Rerun failed jobs for the same tag after infrastructure or credential failures.
+Rerun failed jobs for the same tag after transient infrastructure or credential
+failures. Reruns use the workflow and runner configuration from the tagged commit.
 A tap update retry skips an identical formula. If the GitHub Release is already public,
 rerun only failed downstream jobs. Never move a published tag or overwrite released
-artifacts with different code. Code changes require a new version and release PR.
+artifacts with different code. Workflow fixes, including retired runner labels,
+require a new version and release PR. For a workflow-only fix, create the version
+PR from a `release-plz-` branch if release-plz has no package changes to pick up.
 The existing `v0.1.0` tag is preserved; the first registry release starts at `0.2.0` to avoid reusing that tag.
 
 A PR's green checks prove packaging and local artifact installation. The post-release

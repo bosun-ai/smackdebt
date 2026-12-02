@@ -23,6 +23,10 @@ post-announce-jobs = ["./release-published"]
 artifacts = ["target/agent-installer/install.sh"]
 build = ["python3", "scripts/build-agent-installer.py"]
 
+[dist.github-custom-runners]
+# cargo-dist 0.32 defaults to the retired macos-14 image for Apple Silicon.
+aarch64-apple-darwin = "macos-15"
+
 [dist.github-custom-job-permissions.check]
 contents = "read"
 
