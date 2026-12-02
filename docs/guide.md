@@ -878,7 +878,8 @@ one file present on both sides. Change amplification remains codebase-only.
 ## Read the history evidence
 
 History evidence comes from locally available non-merge Git history inside the
-selected `--history` window. The window governs every history-derived number:
+selected `--history` window. A shallow clone and its linked worktrees report
+the same incomplete history. The window governs every history-derived number:
 activity, churn, change coupling, and contributor concentration all describe the
 same commits. History keeps its evidence separate from current code health and
 the static dependency graph:
