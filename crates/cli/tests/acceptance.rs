@@ -2384,6 +2384,26 @@ fn an_empty_history_window_is_disclosed() {
 }
 
 #[test]
+fn adding_unrelated_packages_reduces_the_share_reached_by_an_existing_dependency() {
+    let project = evolutionary_fixture();
+    let root = project.path();
+    fs::write(root.join("b/main.js"), "import '../a/main.js';\n").unwrap();
+    commit_as(root, "Example", "dev@example.invalid", "b depends on a");
+    for package in ["d", "e"] {
+        let path = root.join(package);
+        fs::create_dir(&path).unwrap();
+        fs::write(path.join("package.json"), "{}").unwrap();
+        fs::write(path.join("main.js"), "export default 1;\n").unwrap();
+    }
+    let output =
+        String::from_utf8(run_in(root, ["diff", "HEAD", "--all", "--color", "never"])).unwrap();
+    assert!(
+        output.contains("better share of packages reached · a · 2 of 3 → 2 of 5"),
+        "{output}"
+    );
+}
+
+#[test]
 fn diff_uses_history_as_context_and_can_explain_coupling() {
     let project = evolutionary_fixture();
     fs::write(
@@ -2434,7 +2454,7 @@ fn diff_uses_history_as_context_and_can_explain_coupling() {
         "{default_terminal}"
     );
     assert!(
-        default_terminal.contains("worse change reaches more code · a · 1 of 3 → 2 of 3"),
+        default_terminal.contains("worse share of packages reached · a · 1 of 3 → 2 of 3"),
         "{default_terminal}"
     );
     assert!(default_terminal.contains("a ↔ b no longer change together without a code dependency"));

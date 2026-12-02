@@ -7,7 +7,7 @@ AREAS
   b · worse 1
 
 ARCHITECTURE
-  better change reaches less code · a · 2 of 3 → 1 of 3
+  better share of packages reached · a · 2 of 3 → 1 of 3
 
 HISTORY
   worse a ↔ b now change together without a code dependency
