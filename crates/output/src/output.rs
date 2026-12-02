@@ -410,10 +410,11 @@ struct Presentation {
     areas: Section,
     /// Codebase debt detail, which is one ranked section of named problems.
     problems: Section,
-    /// Diff debt detail, which keeps its three sections this round.
+    /// Diff movement, followed by standing history for the selected scope.
     findings: Section,
     architecture: Section,
     history: Section,
+    history_context: Section,
     warnings: Section,
     /// Per-file diagnostic context, kept for `--all` and a file scope.
     warning_detail: Vec<String>,
@@ -436,6 +437,7 @@ impl Presentation {
             findings: Section::new("FINDINGS"),
             architecture: Section::new("ARCHITECTURE"),
             history: Section::new("HISTORY"),
+            history_context: Section::new("HISTORY CONTEXT"),
             warnings: Section::new("WARNINGS"),
             warning_detail: Vec::new(),
             next: None,
@@ -468,8 +470,6 @@ impl Presentation {
         let detail = all || selected.kind() != ScopeKind::Repository;
         let areas = area_rows(report, displayed);
         let codebase = report.mode() == ReportMode::Codebase;
-        // Codebase debt is one ranked section of named problems; a diff keeps
-        // its three sections this round.
         let problems = if codebase {
             problem_rows(report, selected, all, top)
         } else {
@@ -502,11 +502,12 @@ impl Presentation {
             }
             rows
         });
-        let (findings, architecture, history) = if codebase {
+        let (findings, architecture, history, history_context) = if codebase {
             (
                 Section::new("FINDINGS"),
                 Section::new("ARCHITECTURE"),
                 Section::new("HISTORY"),
+                Section::new("HISTORY CONTEXT"),
             )
         } else {
             let diff_rows = diff_rows.as_ref().expect("diff rows were selected");
@@ -522,15 +523,8 @@ impl Presentation {
                 }
                 .section(),
                 diff_architecture_rows(report, selection, diff_rows),
-                DiffHistoryRows {
-                    report,
-                    selected,
-                    detail,
-                    selection,
-                    diff_rows,
-                    witness_only: trust_only,
-                }
-                .section(),
+                history_comparison_rows(report, selection, diff_rows),
+                current_history_rows(report, selected, detail, trust_only),
             )
         };
         let verdict_only = no_direction && !trust.exists && findings.rows.is_empty();
@@ -569,6 +563,7 @@ impl Presentation {
             findings,
             architecture,
             history,
+            history_context,
             warnings,
             warning_detail,
             next,
@@ -2041,12 +2036,6 @@ fn unmatched_import_rows(report: &Report, selected: &Scope) -> Vec<Row> {
 struct HistoryRelevance(BTreeSet<PackageId>);
 
 impl HistoryRelevance {
-    /// No package at all, which is what a diff whose answer is that no debt
-    /// changed states: its one witness is the whole story there.
-    fn nothing() -> Self {
-        Self(BTreeSet::new())
-    }
-
     /// The packages this change touched that the displayed scope contains.
     ///
     /// A diff measures the files it compared and carries every other file as
@@ -2096,16 +2085,20 @@ fn current_history_rows(
     report: &Report,
     selected: &Scope,
     detail: bool,
-    relevance: &HistoryRelevance,
+    witness_only: bool,
 ) -> Section {
-    let mut section = Section::new("HISTORY");
-    section.rows = coupling_rows(report, selected, detail, relevance);
+    let mut section = Section::new("HISTORY CONTEXT");
+    if witness_only {
+        return section;
+    }
+    let relevance = HistoryRelevance::change_relevant(report, selected);
+    section.rows = coupling_rows(report, selected, detail, &relevance);
     // A diff answers what a change did. Standing concentration is a fact about
     // the packages, not about the change, so a concise diff states only the
     // concentration the change itself moved; the standing rows keep their
     // place under detail and in JSON.
-    if detail || report.mode() != ReportMode::Diff {
-        section.rows.extend(concentration_rows(report, relevance));
+    if detail {
+        section.rows.extend(concentration_rows(report, &relevance));
     }
     // The concise view states at most three actionable history rows; a path
     // view and `--all` keep the relevant context they exist to show.
@@ -2222,34 +2215,15 @@ fn concentration_rows(report: &Report, relevance: &HistoryRelevance) -> Vec<Row>
     rows
 }
 
-/// The history one diff view states: the standing rows its own change is
-/// about, then the coupling that moved.
-struct DiffHistoryRows<'a> {
-    report: &'a Report,
-    selected: &'a Scope,
-    detail: bool,
-    selection: &'a DebtDiffSelection,
-    diff_rows: &'a DiffRowSelection,
-    /// Whether the view states its one witness and no standing history at all,
-    /// which is the whole answer a diff that moved no debt has.
-    witness_only: bool,
-}
-
-impl DiffHistoryRows<'_> {
-    fn section(self) -> Section {
-        let relevance = if self.witness_only {
-            HistoryRelevance::nothing()
-        } else {
-            HistoryRelevance::change_relevant(self.report, self.selected)
-        };
-        let mut section = current_history_rows(self.report, self.selected, self.detail, &relevance);
-        // A coupling or a concentration that moved is what this change did,
-        // not standing history, so it is stated wherever the verdict counted
-        // it.
-        append_evolutionary_comparisons(&mut section, self.report, self.selection, self.diff_rows);
-        append_concentration_comparisons(&mut section, self.report, self.selection);
-        section
-    }
+fn history_comparison_rows(
+    report: &Report,
+    selection: &DebtDiffSelection,
+    diff_rows: &DiffRowSelection,
+) -> Section {
+    let mut section = Section::new("HISTORY");
+    append_evolutionary_comparisons(&mut section, report, selection, diff_rows);
+    append_concentration_comparisons(&mut section, report, selection);
+    section
 }
 
 fn append_evolutionary_comparisons(
@@ -2671,8 +2645,6 @@ impl<'a, W: Write> Renderer<'a, W> {
         if view.verdict_only {
             return Ok(());
         }
-        // Codebase debt is one ranked section of named problems; a diff keeps
-        // its three sections this round.
         let sections: &[&Section] = match (view.mode, view.trust_only) {
             (ReportMode::Diff, true) => &[&view.findings, &view.architecture, &view.history],
             (ReportMode::Codebase, _) => &[&view.areas, &view.problems],
@@ -2681,6 +2653,7 @@ impl<'a, W: Write> Renderer<'a, W> {
                 &view.findings,
                 &view.architecture,
                 &view.history,
+                &view.history_context,
             ],
         };
         for section in sections {

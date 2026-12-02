@@ -742,7 +742,8 @@ A no-debt diff stops after its verdict unless comparison confidence is reduced
 by incomplete source, anonymous matching, withheld graph comparisons, renames,
 or history availability. In that case only the related qualifier and warnings
 are shown before the detail footer. Current history findings do not open a
-documentation-only diff.
+documentation-only diff. When shown, standing coupling and concentration
+follow the comparisons under `HISTORY CONTEXT`.
 
 Empty optional sections, healthy rows, bars, summary ratios, processing totals,
 raw dependency edges, references outside the repository, churn totals,

@@ -218,7 +218,9 @@ A diff report keeps `FINDINGS`, `ARCHITECTURE`, and `HISTORY`.
 history-to-code links. Each row names the affected path or pair, shows exact
 before and after evidence, and contributes to the diff answer.
 
-`HISTORY` in a diff states only history the change is about. A pair row appears
+`HISTORY` shows changes in coupling and contributor concentration. A separate
+`HISTORY CONTEXT` section shows observations from the selected history window.
+A pair row in that section appears
 where the change touched both of its packages, and a contributor-concentration
 row where it touched that package; either way the displayed scope has to contain
 the subject, so `bow ↔ stern` leaves a view of `bow` and no package-level row
@@ -910,9 +912,8 @@ detail level, `--all` included, and its complete row stays in the machine
 report. Churn totals stay in JSON; the terminal reports activity where it
 changes a decision, as `hot (n commits)` evidence on a card.
 
-A diff report keeps its `HISTORY` section this release, with at most three
-actionable rows ordered by shared commits, then similarity, then stable package
-identity, and with the contextual pairs it shows today.
+The concise diff shows at most three rows of `HISTORY CONTEXT`. Package pairs
+are ordered by shared commits, then similarity, then package identity.
 
 A package pair is reported once. Source role and trust variants are aggregated
 into that one card, and per-role history stays in JSON. A scope and its own

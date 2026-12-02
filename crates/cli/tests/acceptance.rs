@@ -2466,6 +2466,36 @@ fn diff_uses_history_as_context_and_can_explain_coupling() {
 }
 
 #[test]
+fn a_diff_shows_the_coupling_change_before_its_commit_history() {
+    let project = evolutionary_fixture();
+    let root = project.path();
+    fs::write(root.join("a/main.js"), "export const a = 10;\n").unwrap();
+    fs::write(root.join("b/main.js"), "import '../a/main.js';\n").unwrap();
+    let output = String::from_utf8(run_in(
+        root,
+        [
+            "diff",
+            "HEAD",
+            "--all",
+            "--color",
+            "never",
+            "--history",
+            "36500d",
+        ],
+    ))
+    .unwrap();
+    let (changes, context) = output.split_once("\nHISTORY CONTEXT\n").expect(&output);
+    assert!(
+        changes.contains("HISTORY\n  better a ↔ b no longer change together"),
+        "{output}"
+    );
+    assert!(
+        context.contains("a ↔ b changed together in 3 of 6 commits"),
+        "{output}"
+    );
+}
+
+#[test]
 fn diff_says_when_packages_now_change_together_without_a_code_dependency() {
     let project = evolutionary_fixture();
     fs::write(
