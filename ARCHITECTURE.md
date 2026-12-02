@@ -535,6 +535,8 @@ are passed separately. Static codebase analysis works outside Git; diff mode
 requires a repository.
 
 Codebase evolution uses one streamed, non-merge, rename-aware history process.
+The discovery call asks Git for both the worktree root and its shallow status,
+including when several worktrees share the Git directory.
 The Git crate emits one compact commit at a time with normalized opaque
 contributor identity, timestamp, rename records, and optional textual line
 counts. It retains no commit message or source text. Project composition joins

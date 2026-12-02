@@ -2953,6 +2953,30 @@ fn shallow_history_is_reported_as_incomplete() {
 }
 
 #[test]
+fn linked_worktrees_report_the_same_shallow_history_as_the_main_checkout() {
+    let checkout = shallow_evolutionary_fixture();
+    let linked = tempfile::tempdir().unwrap();
+    git(
+        checkout.path(),
+        [
+            "worktree",
+            "add",
+            "--detach",
+            linked.path().to_str().unwrap(),
+            "HEAD",
+        ],
+    );
+    let history = |path: &Path| {
+        let report: serde_json::Value =
+            serde_json::from_slice(&run_in(path, ["--json", "--history", "36500d"])).unwrap();
+        report["history_coverage"].clone()
+    };
+    let expected = history(checkout.path());
+    assert_eq!(expected["availability"], "incomplete");
+    assert_eq!(history(linked.path()), expected);
+}
+
+#[test]
 fn changed_dependency_with_shallow_history_shows_only_the_relevant_trust_warning() {
     let checkout = shallow_evolutionary_fixture();
     fs::write(

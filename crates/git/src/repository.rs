@@ -266,6 +266,7 @@ impl HistoryStreamSummary {
 #[derive(Clone, Debug)]
 pub struct GitRepository {
     root: PathBuf,
+    shallow: bool,
     processes: Arc<AtomicUsize>,
 }
 
@@ -283,18 +284,28 @@ impl GitRepository {
             [
                 OsString::from("rev-parse"),
                 OsString::from("--show-toplevel"),
+                OsString::from("--is-shallow-repository"),
             ],
             None,
         )?;
         if !output.status.success() {
             return Err(GitError::NotRepository(path.to_path_buf()));
         }
-        let root = PathBuf::from(String::from_utf8(output.stdout)?.trim());
+        let location = String::from_utf8(output.stdout)?;
+        // Split from the end because the worktree path may contain newlines.
+        let (root, shallow) = location.trim_end().rsplit_once('\n').ok_or_else(|| {
+            GitError::InvalidOutput("missing worktree or shallow history status".into())
+        })?;
+        let root = PathBuf::from(root);
+        let shallow = shallow
+            .parse()
+            .map_err(|_| GitError::InvalidOutput("invalid shallow history status".into()))?;
         if root.as_os_str().is_empty() {
             return Err(GitError::NotRepository(path.to_path_buf()));
         }
         Ok(Self {
             root,
+            shallow,
             processes: Arc::new(AtomicUsize::new(1)),
         })
     }
@@ -485,7 +496,6 @@ impl GitRepository {
             .ok_or_else(|| GitError::InvalidOutput("history stderr was not piped".into()))?;
         let mut reader = ZeroReader::new(stdout);
         let mut stderr_reader = BufReader::new(stderr);
-        let shallow = self.root.join(".git/shallow").is_file();
         let mut history = HistoryParser::default();
         let read_result = reader.read_tokens(|token| history.accept(token, &mut accept));
         let status = if read_result.is_err() {
@@ -510,7 +520,7 @@ impl GitRepository {
                 stderr: message,
             });
         }
-        history.finish(&mut accept, shallow)
+        history.finish(&mut accept, self.shallow)
     }
 
     /// Start one `git cat-file --batch` process. Keep this reader alive across
