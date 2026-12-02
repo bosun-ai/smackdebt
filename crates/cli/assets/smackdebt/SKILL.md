@@ -44,6 +44,14 @@ team's base ref instead: `diff REF` compares the worktree with the merge base of
 
 ## Output and decisions
 
+Read the rating with the metric changes. For example, `watch → high` with
+`cognitive 15 → 28` gives you a function to inspect for added branching or
+nesting. If the same diff shows `added at watch` with `parameters 6` on a
+new helper, inspect the helper and its caller together in the Git diff.
+Keep an extraction that gives each function a clearer responsibility.
+Rework it if the caller still makes the same decisions or the new interface
+makes those decisions harder to follow.
+
 - Prefer terminal output. Add `--top N` or `--all` when you need more findings.
 - Use `--json` for scripts; omit `--color`, `--top`, and `--all`. Save large
   reports outside the repository and read only needed fields. For field meanings,
