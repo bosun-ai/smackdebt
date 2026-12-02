@@ -795,6 +795,8 @@ this model from borrowed report facts, and `schemas/report-v4.schema.json` plus
 black-box snapshots check it. There is no older serializer or command-line
 version selector.
 
+Terminal diff rows label reach and cycle size as shares. Each row keeps the
+before and after counts so changes in the graph size remain visible.
 Static architecture adds dependency coverage, file relations, package edges,
 external summaries, resolution diagnostics, package measurements, architecture
 findings, architecture comparisons, graph evidence, reach comparisons, core

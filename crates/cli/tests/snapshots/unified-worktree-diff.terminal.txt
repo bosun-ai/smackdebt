@@ -25,12 +25,12 @@ FINDINGS
         cognitive 3 → 0 · cyclomatic 3 → 1 · statements 2 → 1 · nesting 2 → 0
 
 ARCHITECTURE
-  worse change reaches more code · c · 1 of 9 → 3 of 9
+  worse share of packages reached · c · 1 of 9 → 3 of 9
   worse package dependency cycle introduced
         c
         → d
         → c
-  better change reaches less code · a · 2 of 9 → 1 of 9
+  better share of packages reached · a · 2 of 9 → 1 of 9
   better package dependency cycle removed
         a
         → b

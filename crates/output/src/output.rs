@@ -1876,11 +1876,6 @@ fn cycle_comparison_row(report: &Report, index: usize) -> Row {
 fn core_comparison_row(report: &Report, index: usize) -> (u8, u8, String, Row) {
     let comparison = &report.core_comparisons()[index];
     let path = report.files()[comparison.anchor().index()].path();
-    let head = match comparison.direction() {
-        ComparisonDirection::Worse => "dependency cycle grew",
-        ComparisonDirection::Better => "dependency cycle shrank",
-        ComparisonDirection::Changed => "dependency cycle changed",
-    };
     let before = comparison.before();
     let after = comparison.after();
     (
@@ -1889,7 +1884,7 @@ fn core_comparison_row(report: &Report, index: usize) -> (u8, u8, String, Row) {
         path.to_owned(),
         Row::new(
             Some(Word::direction(comparison.direction())),
-            format!("{head} · {path}"),
+            format!("share of files in dependency cycle · {path}"),
         )
         .with_fact(format!(
             "{} of {} → {} of {} files",
@@ -1900,18 +1895,15 @@ fn core_comparison_row(report: &Report, index: usize) -> (u8, u8, String, Row) {
 
 fn propagation_comparison_row(report: &Report, index: usize) -> (u8, u8, String, Row) {
     let comparison = report.propagation_comparisons()[index];
-    let path = match comparison.subject() {
-        smackdebt_analysis::PropagationSubject::Package { source } => {
-            package_name(report, source.index()).unwrap_or("?")
-        }
-        smackdebt_analysis::PropagationSubject::File { source, .. } => {
-            report.files()[source.index()].path()
-        }
-    };
-    let head = match comparison.direction() {
-        ComparisonDirection::Worse => "change reaches more code",
-        ComparisonDirection::Better => "change reaches less code",
-        ComparisonDirection::Changed => "change reach changed",
+    let (path, head) = match comparison.subject() {
+        smackdebt_analysis::PropagationSubject::Package { source } => (
+            package_name(report, source.index()).unwrap_or("?"),
+            "share of packages reached",
+        ),
+        smackdebt_analysis::PropagationSubject::File { source, .. } => (
+            report.files()[source.index()].path(),
+            "share of files reached",
+        ),
     };
     let before = comparison.before();
     let after = comparison.after();

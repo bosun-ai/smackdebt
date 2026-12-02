@@ -873,7 +873,10 @@ only counts signals that do not move with wall-clock time. A diff can report
 trusted movement in reach, core size, and change leakage because it compares
 the current and base graphs. Each reach row compares one named package or file
 with itself, and each core row compares the dependency components containing
-one file present on both sides. Change amplification remains codebase-only.
+one file present on both sides. The direction compares the share. For example,
+going from 19 of 23 files reached to 21 of 34 reaches two more files.
+The row reads `better` because their share falls from 83% to 62%.
+Change amplification remains codebase-only.
 
 ## Read the history evidence
 
