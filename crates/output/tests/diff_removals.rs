@@ -129,6 +129,7 @@ fn a_cleanup_diff_never_points_at_the_path_it_deleted() {
         let terminal = render(&report, options);
         assert!(terminal.contains("Debt decreased."), "{terminal}");
         assert!(terminal.contains("  better gone · function"), "{terminal}");
+        assert!(terminal.contains("removed at high"), "{terminal}");
         assert!(!terminal.contains("next:"), "{terminal}");
     }
 }

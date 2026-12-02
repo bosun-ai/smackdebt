@@ -341,3 +341,12 @@ fn a_changed_diff_states_the_movement_its_count_promised() {
     );
     assert!(!terminal.contains("HISTORY"), "{terminal}");
 }
+
+#[test]
+fn same_rating_changes_explain_the_rating_beside_the_measurements() {
+    let terminal = render(&diff(false), ROOT);
+    assert!(
+        terminal.contains("still watch · statements 1 → 2"),
+        "{terminal}"
+    );
+}

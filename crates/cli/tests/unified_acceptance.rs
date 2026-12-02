@@ -13,12 +13,10 @@ use unicode_width::UnicodeWidthStr;
 use support::coverage_failure_repository;
 use support::edges::assert_no_dependency_edge_rows;
 use support::hermetic::hermetic_env;
-#[cfg(feature = "evidence-stats")]
-use support::{Commit, Identity};
 use support::{
-    GeneratedRepository, Invocation, amplification_repository, bulk_commit_repository,
-    change_leakage_repository, comparison_trust_warning_repository, copy_language_truth_files,
-    core_repository, deepened_signal_repository, evolution_repository,
+    Commit, GeneratedRepository, Identity, Invocation, amplification_repository,
+    bulk_commit_repository, change_leakage_repository, comparison_trust_warning_repository,
+    copy_language_truth_files, core_repository, deepened_signal_repository, evolution_repository,
     generated_javascript_repository, module_wiring_repository, propagation_repository,
     ref_diff_repository, rust_test_scope_repository, shallow_clone, signal_table_repository,
     source_role_repository, stable_dependency_repository, static_architecture_repository,
@@ -1960,6 +1958,70 @@ fn top_counts_the_problem_cards_a_codebase_view_shows() {
 }
 
 #[test]
+fn diff_prioritizes_high_regressions_and_keeps_stable_ties() {
+    let repository = GeneratedRepository::new("main");
+    for (path, name, depth) in [
+        ("z/authorization.py", "authorize", 5),
+        ("y/high.py", "existing_high", 7),
+        ("b/watch.py", "existing_watch", 5),
+    ] {
+        repository.write(path, nested_eligibility(name, depth).as_bytes());
+    }
+    repository.commit(Commit {
+        message: "Add authorization checks",
+        identity: Identity {
+            name: "Smackdebt Acceptance",
+            address: "acceptance@example.invalid",
+        },
+        date: "2025-01-01T12:00:00Z",
+    });
+    for (path, name, depth) in [
+        ("z/authorization.py", "authorize", 7),
+        ("y/high.py", "existing_high", 8),
+        ("b/watch.py", "existing_watch", 6),
+    ] {
+        repository.write(path, nested_eligibility(name, depth).as_bytes());
+    }
+    repository.write(
+        "a/helpers.js",
+        b"function prepare(a, b, c, d, e, f) { return a; }\nfunction append(a, b, c, d, e, f) { return b; }\n",
+    );
+
+    let top = Invocation::new(["diff", "HEAD", "--top", "1"]).run(repository.path());
+    top.success();
+    let top = String::from_utf8_lossy(&top.stdout);
+    assert!(top.contains("worse authorize · function"), "{top}");
+    assert!(top.contains("watch → high"), "{top}");
+    assert!(!top.contains("worse prepare · function"), "{top}");
+
+    let all = Invocation::new(["diff", "HEAD", "--all"]).run(repository.path());
+    all.success();
+    let parallel = Invocation::new(["diff", "HEAD", "--all"])
+        .automatic_workers()
+        .run(repository.path());
+    assert_eq!(all, parallel);
+    let all = String::from_utf8_lossy(&all.stdout);
+    let findings: Vec<_> = all
+        .lines()
+        .filter_map(|line| line.strip_prefix("  worse "))
+        .collect();
+    assert_eq!(
+        findings,
+        [
+            "authorize · function",
+            "existing_high · function",
+            "prepare · function",
+            "append · function",
+            "existing_watch · function",
+        ],
+        "{all}"
+    );
+    assert!(all.contains("added at watch"), "{all}");
+    assert!(all.contains("still high"), "{all}");
+    assert!(all.contains("still watch"), "{all}");
+}
+
+#[test]
 fn worktree_diff_reports_the_declared_mixed_change_outcomes_once() {
     let repository = worktree_change_repository();
     let facts: Value = repository.facts("worktree-change.json");
@@ -1990,11 +2052,12 @@ fn worktree_diff_reports_the_declared_mixed_change_outcomes_once() {
     // from and states both sides, rather than claiming a unit appeared from
     // nowhere while another vanished.
     assert!(
-        String::from_utf8(terminal.stdout.clone()).unwrap().contains(
-            "        moved from e/old.js:1 · cognitive 0 → 3 · cyclomatic 1 → 3 · statements 1 → 2 · nesting 0 → 2\n"
-        ),
-        "{}",
-        String::from_utf8_lossy(&terminal.stdout)
+        terminal_text.contains("moved from e/old.js:1"),
+        "{terminal_text}"
+    );
+    assert!(
+        terminal_text.contains("cognitive 0 → 3 · cyclomatic 1 → 3"),
+        "{terminal_text}"
     );
     for width in [80, 50] {
         let result = Invocation::new(["diff", "main", "--all", "--history", "36500d"])
@@ -4718,6 +4781,12 @@ fn assert_golden(name: &str, actual: &[u8]) {
 
 fn assert_short_terminal_text(bytes: &[u8]) {
     let text = String::from_utf8_lossy(bytes);
+    let without_rating_transitions = text
+        .replace("healthy → watch", "")
+        .replace("healthy → high", "")
+        .replace("watch → healthy", "")
+        .replace("high → healthy", "");
+    assert!(!without_rating_transitions.contains("healthy"));
     for removed in [
         "▲",
         "▼",
@@ -4728,7 +4797,6 @@ fn assert_short_terminal_text(bytes: &[u8]) {
         " WORSE",
         " BETTER",
         " CHANGED",
-        "healthy",
         "complete local stream",
         "eligible mapping",
         "retained units",

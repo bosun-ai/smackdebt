@@ -440,14 +440,14 @@ fn added_and_removed_diff_cards_state_the_measurements_of_the_side_that_exists()
     // An added unit has an after side only, so the card states it absolutely.
     assert!(
         terminal.contains(
-            "        added · cognitive 3 · cyclomatic 3 · statements 2 · nesting 2 · parameters 1\n"
+            "        added at watch · cognitive 3 · cyclomatic 3 · statements 2 · nesting 2 · parameters 1\n"
         ),
         "{terminal}"
     );
     // A removed unit has a before side only, stated the same way.
     assert!(
         terminal.contains(
-            "        removed · cognitive 3 · cyclomatic 3 · statements 2 · nesting 2 · parameters 2\n"
+            "        removed at watch · cognitive 3 · cyclomatic 3 · statements 2 · nesting 2 · parameters 2\n"
         ),
         "{terminal}"
     );

@@ -321,6 +321,7 @@ enum DiffRowIdentity {
 struct DiffRowKey {
     direction: ComparisonDirection,
     family: DiffFamily,
+    source_regression: SourceRegressionPriority,
     subject: String,
     line: DiffLine,
     kind: (ArchitectureDiffKind, u16),
@@ -332,6 +333,30 @@ enum DiffFamily {
     Source,
     Architecture,
     History,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum SourceRegressionPriority {
+    EnteredHigh,
+    StillHigh,
+    EnteredWatch,
+    StillWatch,
+    Other,
+}
+
+impl SourceRegressionPriority {
+    fn of(comparison: &Comparison) -> Self {
+        if comparison.direction() != ComparisonDirection::Worse {
+            return Self::Other;
+        }
+        match (comparison.before_rating(), comparison.after_rating()) {
+            (Some(Rating::High), Some(Rating::High)) => Self::StillHigh,
+            (_, Some(Rating::High)) => Self::EnteredHigh,
+            (Some(Rating::Watch), Some(Rating::Watch)) => Self::StillWatch,
+            (_, Some(Rating::Watch)) => Self::EnteredWatch,
+            _ => Self::Other,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -1432,6 +1457,7 @@ fn source_diff_row_key(report: &Report, comparison: &Comparison) -> DiffRowKey {
     DiffRowKey {
         direction: comparison.direction(),
         family: DiffFamily::Source,
+        source_regression: SourceRegressionPriority::of(comparison),
         subject,
         line,
         kind: ArchitectureDiffKind::Source.key(comparison.kind() as u16),
@@ -1469,6 +1495,7 @@ fn diff_row_candidates(report: &Report, selection: &DebtDiffSelection) -> Vec<Di
             key: DiffRowKey {
                 direction: comparison.direction(),
                 family: DiffFamily::Architecture,
+                source_regression: SourceRegressionPriority::Other,
                 subject: subject.clone(),
                 line: DiffLine::Absent,
                 kind: ArchitectureDiffKind::Cycle.key(comparison.kind() as u16),
@@ -1488,6 +1515,7 @@ fn diff_row_candidates(report: &Report, selection: &DebtDiffSelection) -> Vec<Di
             key: DiffRowKey {
                 direction: comparison.direction(),
                 family: DiffFamily::Architecture,
+                source_regression: SourceRegressionPriority::Other,
                 subject: subject.clone(),
                 line: DiffLine::Absent,
                 kind: ArchitectureDiffKind::Core.key(0),
@@ -1510,6 +1538,7 @@ fn diff_row_candidates(report: &Report, selection: &DebtDiffSelection) -> Vec<Di
             key: DiffRowKey {
                 direction: comparison.direction(),
                 family: DiffFamily::Architecture,
+                source_regression: SourceRegressionPriority::Other,
                 subject: subject.to_owned(),
                 line: DiffLine::Absent,
                 kind: ArchitectureDiffKind::Propagation.key(0),
@@ -1527,6 +1556,7 @@ fn diff_row_candidates(report: &Report, selection: &DebtDiffSelection) -> Vec<Di
             key: DiffRowKey {
                 direction: comparison.direction(),
                 family: DiffFamily::Architecture,
+                source_regression: SourceRegressionPriority::Other,
                 subject: subject.clone(),
                 line: DiffLine::Absent,
                 kind: ArchitectureDiffKind::Leakage.key(comparison.kind() as u16),
@@ -1548,6 +1578,7 @@ fn diff_row_candidates(report: &Report, selection: &DebtDiffSelection) -> Vec<Di
             key: DiffRowKey {
                 direction: comparison.direction(),
                 family: DiffFamily::History,
+                source_regression: SourceRegressionPriority::Other,
                 subject: subject.clone(),
                 line: DiffLine::Absent,
                 kind: ArchitectureDiffKind::History.key(comparison.kind() as u16),
@@ -1719,9 +1750,23 @@ fn comparison_facts(report: &Report, comparison: &Comparison) -> Vec<String> {
 }
 
 fn changed_measurements(comparison: &Comparison) -> Vec<String> {
+    let stated_rating =
+        |rating: Option<Rating>| rating.filter(|_| !comparison.is_unpaired_anonymous());
     match comparison.kind() {
-        ComparisonKind::Added => return one_sided_measurements("added", comparison.after()),
-        ComparisonKind::Removed => return one_sided_measurements("removed", comparison.before()),
+        ComparisonKind::Added => {
+            return one_sided_measurements(
+                "added",
+                comparison.after(),
+                stated_rating(comparison.after_rating()),
+            );
+        }
+        ComparisonKind::Removed => {
+            return one_sided_measurements(
+                "removed",
+                comparison.before(),
+                stated_rating(comparison.before_rating()),
+            );
+        }
         ComparisonKind::Ambiguous => {
             return vec!["identity could not be matched safely".to_owned()];
         }
@@ -1731,17 +1776,32 @@ fn changed_measurements(comparison: &Comparison) -> Vec<String> {
         return vec![changed_summary(comparison.kind()).to_owned()];
     };
     let (before, after) = (rated_values(before), rated_values(after));
-    let facts: Vec<String> = RATED_SIGNALS
+    let mut deltas = RATED_SIGNALS
         .into_iter()
         .map(signal_name)
         .zip(before.into_iter().zip(after))
         .filter(|(_, (before, after))| before != after)
         .map(|(name, (before, after))| format!("{name} {before} → {after}"))
-        .collect();
-    if facts.is_empty() {
+        .peekable();
+    if deltas.peek().is_none() {
         return vec![changed_summary(comparison.kind()).to_owned()];
     }
-    facts
+    rating_change(comparison.before_rating(), comparison.after_rating())
+        .into_iter()
+        .chain(deltas)
+        .collect()
+}
+
+fn rating_change(before: Option<Rating>, after: Option<Rating>) -> Option<String> {
+    match (before?, after?) {
+        (before, after) if before != after => {
+            Some(format!("{} → {}", rating_name(before), rating_name(after)))
+        }
+        (_, rating @ (Rating::Watch | Rating::High)) => {
+            Some(format!("still {}", rating_name(rating)))
+        }
+        _ => None,
+    }
 }
 
 /// The direction word of a one-sided comparison, then the side that exists.
@@ -1750,8 +1810,18 @@ fn changed_measurements(comparison: &Comparison) -> Vec<String> {
 /// states the absolute values the report already carries. A zero measures
 /// nothing worth reading, and a side that is zero everywhere leaves the word
 /// alone.
-fn one_sided_measurements(word: &str, present: Option<Measurements>) -> Vec<String> {
-    let mut facts = vec![word.to_owned()];
+fn one_sided_measurements(
+    word: &str,
+    present: Option<Measurements>,
+    rating: Option<Rating>,
+) -> Vec<String> {
+    let label = match rating {
+        Some(rating @ (Rating::Watch | Rating::High)) => {
+            format!("{word} at {}", rating_name(rating))
+        }
+        _ => word.to_owned(),
+    };
+    let mut facts = vec![label];
     let Some(present) = present else {
         return facts;
     };
@@ -5329,7 +5399,7 @@ mod tests {
                 Some(Measurements::new(6, 4, 2).with_shape(3, 1)),
             ),
             vec![
-                "added".to_owned(),
+                "added at watch".to_owned(),
                 "cognitive 6".to_owned(),
                 "cyclomatic 4".to_owned(),
                 "statements 2".to_owned(),
@@ -5345,16 +5415,15 @@ mod tests {
                 None,
             ),
             vec![
-                "removed".to_owned(),
+                "removed at watch".to_owned(),
                 "cognitive 5".to_owned(),
                 "cyclomatic 3".to_owned(),
                 "statements 4".to_owned(),
             ]
         );
-        // A side that measures zero everywhere leaves the word alone.
         assert_eq!(
             one_sided(ComparisonKind::Added, None, Some(Measurements::default())),
-            vec!["added".to_owned()]
+            vec!["added at watch".to_owned()]
         );
         // No side can be trusted, so the sentence stands by itself.
         assert_eq!(
