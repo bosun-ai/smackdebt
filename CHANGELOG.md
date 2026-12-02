@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.4.1](https://github.com/bosun-ai/smackdebt/compare/v0.4.0...v0.4.1) - 2026-12-02
+
+Install Smackdebt:
+
+```sh
+curl -fsSL https://github.com/bosun-ai/smackdebt/releases/download/v0.4.1/install.sh | sh
+```
+
+Or use `brew install bosun-ai/tap/smackdebt` or `cargo binstall smackdebt`.
+
+Then run `smackdebt init` to install or update skills for your agents.
+
+### Fixed
+
+- Restore GitHub downloads and Homebrew publication for the 0.4 series by moving
+  Apple Silicon release jobs to macOS 15 ([#27](https://github.com/bosun-ai/smackdebt/pull/27)).
+
 ## [0.4.0](https://github.com/bosun-ai/smackdebt/compare/v0.3.0...v0.4.0) - 2026-12-02
 
 Install Smackdebt:
