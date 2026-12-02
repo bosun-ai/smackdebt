@@ -262,8 +262,9 @@ The diff tiers are fixed in the same way:
 | `worse` | Debt increased. |
 | `mixed` | Debt increased in some places and decreased in others. |
 
-A Watch or High function can improve or worsen without crossing a rating
-threshold. If at least one of its five measurements increases and none decreases,
+Finding rows pair metric changes with rating context, such as `watch → high`,
+`still watch`, or `added at watch`. A Watch or High function can improve or
+worsen without crossing a rating threshold. If at least one of its five measurements increases and none decreases,
 it is worse; the reverse is better. Opposing movements remain `changed`, with
 both values shown. Changes that stay healthy do not move the debt verdict.
 A diff with only changes of unclear direction says `Debt measurements changed.`

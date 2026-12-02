@@ -724,8 +724,9 @@ witness costs one slot however many steps it stacks. `--top N` selects the rung
 evidence, and a card's `detail` visibility is applied as a display filter that
 never reorders the cards that remain. Diff output keeps `FINDINGS`,
 `ARCHITECTURE`, and `HISTORY` with their accepted limits and orders.
-Architecture rows include cycle, reach, core, and leakage movement, each with a
-named subject and exact evidence. Navigation opens the first visible row against
+Source rows show the report's rating change or current rating alongside the
+measurement evidence. Architecture rows include cycle, reach, core, and leakage
+movement, each with a named subject and exact evidence. Navigation opens the first visible row against
 the same comparison ref.
 
 Diff presentation applies one comparison limit across those three sections. Its

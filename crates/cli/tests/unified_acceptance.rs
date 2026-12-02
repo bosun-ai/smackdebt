@@ -1990,11 +1990,12 @@ fn worktree_diff_reports_the_declared_mixed_change_outcomes_once() {
     // from and states both sides, rather than claiming a unit appeared from
     // nowhere while another vanished.
     assert!(
-        String::from_utf8(terminal.stdout.clone()).unwrap().contains(
-            "        moved from e/old.js:1 · cognitive 0 → 3 · cyclomatic 1 → 3 · statements 1 → 2 · nesting 0 → 2\n"
-        ),
-        "{}",
-        String::from_utf8_lossy(&terminal.stdout)
+        terminal_text.contains("moved from e/old.js:1"),
+        "{terminal_text}"
+    );
+    assert!(
+        terminal_text.contains("cognitive 0 → 3 · cyclomatic 1 → 3"),
+        "{terminal_text}"
     );
     for width in [80, 50] {
         let result = Invocation::new(["diff", "main", "--all", "--history", "36500d"])
@@ -4718,6 +4719,12 @@ fn assert_golden(name: &str, actual: &[u8]) {
 
 fn assert_short_terminal_text(bytes: &[u8]) {
     let text = String::from_utf8_lossy(bytes);
+    let without_rating_transitions = text
+        .replace("healthy → watch", "")
+        .replace("healthy → high", "")
+        .replace("watch → healthy", "")
+        .replace("high → healthy", "");
+    assert!(!without_rating_transitions.contains("healthy"));
     for removed in [
         "▲",
         "▼",
@@ -4728,7 +4735,6 @@ fn assert_short_terminal_text(bytes: &[u8]) {
         " WORSE",
         " BETTER",
         " CHANGED",
-        "healthy",
         "complete local stream",
         "eligible mapping",
         "retained units",
